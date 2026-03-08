@@ -1,0 +1,16 @@
+flowchart LR
+  U[User] --> UI[Web UI<br/>app/frontend/index.html]
+  UI --> API[FastAPI<br/>app/main.py]
+  API --> MODELS[Pydantic Models<br/>app/models.py]
+  MODELS --> CHAT[Chat Service<br/>app/chat_service.py]
+  CHAT <--> MEM[(In-memory Sessions)]
+  CHAT --> RAG[RAG Pipeline<br/>app/rag_pipeline.py]
+  RAG --> VS[Vector Store / Retriever]
+  VS --> FAISS[(FAISS Index)]
+  DOCS[(data/docs.json)] --> BUILD[Vector Builder<br/>app/vector_store.py]
+  BUILD --> FAISS
+  EMB[Embeddings Adapter<br/>app/embeddings.py] --> BUILD
+  EMB --> GEME[Gemini Embeddings API]
+  RAG --> GEMC[Gemini Chat API]
+  GEMC --> RAG
+  RAG --> CHAT --> API --> UI

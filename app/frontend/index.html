@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>RAG Assistant</title>
+</head>
+
+<body>
+
+<h2>GenAI Chat Assistant with RAG</h2>
+
+<div id="chat"></div>
+
+<input id="msg" placeholder="Ask something"/>
+<button id="sendBtn" onclick="send()">Send</button>
+<button onclick="newChat()">New Chat</button>
+<p id="status"></p>
+
+<script>
+
+const SESSION_KEY = "rag_session_id"
+const MAX_VISIBLE_TURNS = 6
+const MAX_VISIBLE_MESSAGES = MAX_VISIBLE_TURNS * 2
+let isLoading = false
+
+function createSessionId(){
+if (window.crypto && window.crypto.randomUUID){
+return window.crypto.randomUUID()
+}
+return Math.random().toString(36).slice(2)
+}
+
+let sessionId = localStorage.getItem(SESSION_KEY)
+if(!sessionId){
+sessionId = createSessionId()
+localStorage.setItem(SESSION_KEY, sessionId)
+}
+
+function appendMessage(label, text){
+let row = document.createElement("p")
+row.textContent = label + ": " + text
+let chat = document.getElementById("chat")
+chat.appendChild(row)
+while(chat.children.length > MAX_VISIBLE_MESSAGES){
+chat.removeChild(chat.firstElementChild)
+}
+window.scrollTo(0, document.body.scrollHeight)
+}
+
+function setLoading(value){
+isLoading = value
+let sendBtn = document.getElementById("sendBtn")
+let status = document.getElementById("status")
+sendBtn.disabled = value
+sendBtn.textContent = value ? "Sending..." : "Send"
+status.textContent = value ? "Loading response..." : ""
+}
+
+async function send(){
+if(isLoading){
+return
+}
+
+let msgInput = document.getElementById("msg")
+let msg = msgInput.value.trim()
+if(!msg){
+return
+}
+
+appendMessage("You", msg)
+msgInput.value = ""
+setLoading(true)
+
+let loadingRow = document.createElement("p")
+loadingRow.id = "loadingRow"
+loadingRow.textContent = "AI: Thinking..."
+document.getElementById("chat").appendChild(loadingRow)
+
+try{
+let res = await fetch("/api/chat", {
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+sessionId:sessionId,
+message:msg
+})
+})
+
+if(!res.ok){
+let errorData = await res.json().catch(() => ({}))
+let errorMessage = errorData.detail || "Request failed"
+loadingRow.remove()
+appendMessage("AI Error", errorMessage)
+return
+}
+
+let data = await res.json()
+loadingRow.remove()
+appendMessage("AI", data.reply)
+}catch(_error){
+let loadingNode = document.getElementById("loadingRow")
+if(loadingNode){
+loadingNode.remove()
+}
+appendMessage("AI Error", "Network error. Please try again.")
+}finally{
+setLoading(false)
+}
+}
+
+function newChat(){
+sessionId = createSessionId()
+localStorage.setItem(SESSION_KEY, sessionId)
+document.getElementById("chat").innerHTML = ""
+document.getElementById("status").textContent = "Started a new chat session."
+}
+
+document.getElementById("msg").addEventListener("keydown", function(event){
+if(event.key === "Enter"){
+send()
+}
+})
+
+</script>
+
+</body>
+</html>
